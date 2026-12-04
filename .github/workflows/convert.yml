@@ -1,0 +1,87 @@
+name: Convert Repcz rules to MRS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/convert.yml']
+  schedule:
+    - cron: '23 20 * * *'
+permissions:
+  contents: write
+concurrency:
+  group: convert-repcz-mrs
+  cancel-in-progress: false
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify Mihomo
+        run: |
+          set -euo pipefail
+          curl -fLsS --retry 3 https://github.com/MetaCubeX/mihomo/releases/download/v1.19.32/mihomo-linux-amd64-v1-v1.19.32.gz -o /tmp/mihomo.gz
+          echo '306f81e723e60ce6b828899a6fe83e1d00e9ecefb2dc8d4d849312a5bc00efdc  /tmp/mihomo.gz' | sha256sum -c -
+          gzip -dc /tmp/mihomo.gz > /tmp/mihomo
+          chmod +x /tmp/mihomo
+          /tmp/mihomo -v
+      - name: Download and convert
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/source /tmp/output rules
+          sha="$(git ls-remote https://github.com/Repcz/Tool.git refs/heads/X | cut -f1)"
+          [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
+          base="https://raw.githubusercontent.com/Repcz/Tool/$sha"
+          for name in Proxy Reject; do
+            curl -fLsS --retry 3 "$base/Stash/Rules/$name.list" -o "/tmp/source/$name.list"
+          done
+          curl -fLsS --retry 3 "$base/LICENSE" -o /tmp/output/LICENSE
+          export SOURCE_SHA="$sha"
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, os, json
+          report = {'source': 'Repcz/Tool', 'branch': 'X', 'commit': os.environ['SOURCE_SHA'], 'rules': {}}
+          for name in ('Proxy', 'Reject'):
+              source = Path(f'/tmp/source/{name}.list').read_text(encoding='utf-8-sig')
+              domains, extra = [], []
+              seen_non_domain = False
+              total = 0
+              for raw in source.splitlines():
+                  line = raw.strip()
+                  if not line or line.startswith(('#', '//')):
+                      continue
+                  total += 1
+                  parts = line.split(',')
+                  kind = parts[0]
+                  if kind not in ('DOMAIN', 'DOMAIN-SUFFIX'):
+                      seen_non_domain = True
+                  if not seen_non_domain and len(parts) == 2 and re.fullmatch(r'[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*', parts[1]):
+                      domains.append(('+.' if kind == 'DOMAIN-SUFFIX' else '') + parts[1])
+                  else:
+                      extra.append(line)
+              assert total == len(domains) + len(extra)
+              assert len(domains) >= 1000 and extra, (name, total)
+              expected = re.search(r'^#\s*规则统计:\s*(\d+)\s*$', source, re.M)
+              if expected and int(expected.group(1)) != total:
+                  raise ValueError(f'{name}: upstream count mismatch')
+              Path(f'/tmp/source/{name}-domain.txt').write_text('\n'.join(domains)+'\n', encoding='utf-8')
+              Path(f'/tmp/output/{name}-extra.list').write_text('# Source: Repcz/Tool (X), MIT; see LICENSE\n'+'\n'.join(extra)+'\n', encoding='utf-8')
+              report['rules'][name] = {'total': total, 'domain_input': len(domains), 'extra': len(extra)}
+              print(name, report['rules'][name])
+          Path('/tmp/output/manifest.json').write_text(json.dumps(report, indent=2)+'\n', encoding='utf-8')
+          PY
+          for name in Proxy Reject; do
+            /tmp/mihomo convert-ruleset domain text "/tmp/source/$name-domain.txt" "/tmp/output/$name.mrs"
+            test -s "/tmp/output/$name.mrs"
+          done
+          cp /tmp/output/* rules/
+      - name: Publish successful conversion
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add rules/
+          if ! git diff --cached --quiet; then
+            git commit -m 'Update converted Repcz rules'
+            git push
+          fi
