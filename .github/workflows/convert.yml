@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/convert.yml']
+    paths: ['.github/workflows/convert.yml', 'scripts/merge_rules.py']
   schedule:
     - cron: '23 20 * * *'
 permissions:
@@ -75,6 +75,12 @@ jobs:
             test -s "/tmp/output/$name.mrs"
           done
           cp /tmp/output/* rules/
+      - name: Merge and validate same-policy rule blocks
+        run: |
+          set -euo pipefail
+          sha="$(python3 -c 'import json; print(json.load(open("rules/manifest.json"))["commit"])')"
+          python3 scripts/merge_rules.py "$sha" /tmp/merged /tmp/mihomo
+          cp /tmp/merged/* rules/
       - name: Publish successful conversion
         run: |
           set -euo pipefail
