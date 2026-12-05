@@ -28,6 +28,23 @@ def merge(lists):
     assert set(unique) == set(raw) and len(unique) == len(set(unique))
     return raw, unique
 
+def lan_no_resolve(lines):
+    """Avoid early DNS lookups for LAN IP ranges, preserving other rules."""
+    result = []
+    changed = 0
+    for line in lines:
+        parts = line.split(",")
+        if parts[0] in ("IP-CIDR", "IP-CIDR6"):
+            if "no-resolve" not in parts[2:]:
+                if len(parts) != 2:
+                    raise ValueError(f"Unexpected LAN IP options: {line}")
+                line += ",no-resolve"
+                changed += 1
+            if not line.endswith(",no-resolve"):
+                raise ValueError(f"Unexpected LAN IP rule layout: {line}")
+        result.append(line)
+    return result, changed
+
 def split_prefix(lines):
     domains = []
     for line in lines:
@@ -55,6 +72,8 @@ def self_test():
     assert unique == a + b[1:] and len(raw) == 5
     assert split_prefix(unique) == (["a.example"], unique[1:])
     assert split_prefix(["DOMAIN-SUFFIX,b.example", "PROCESS-NAME,foo"]) == (["+.b.example"], ["PROCESS-NAME,foo"])
+    assert lan_no_resolve(["IP-CIDR,10.0.0.0/8", "IP-CIDR6,::1/128", "IP-CIDR,192.168.0.0/16,no-resolve", "DOMAIN,a.example"]) == (["IP-CIDR,10.0.0.0/8,no-resolve", "IP-CIDR6,::1/128,no-resolve", "IP-CIDR,192.168.0.0/16,no-resolve", "DOMAIN,a.example"], 2)
+    assert lan_no_resolve(["IP-CIDR,10.0.0.0/8,no-resolve"])[1] == 0
     assert parse("# test\nDOMAIN,a.example\n", "test") == ["DOMAIN,a.example"]
     try:
         parse("<html>error</html>", "test")
@@ -73,10 +92,18 @@ def main():
     report = {"source": "Repcz/Tool", "commit": commit, "groups": {}}
     for group, names in GROUPS.items():
         raw, unique = merge([parse(download(commit, n), n) for n in names])
+        changed = 0
+        if group == "Direct-Lan":
+            # Intentional behavior change: only known IPs match LAN CIDRs.
+            unique, changed = lan_no_resolve(unique)
+            unique = list(dict.fromkeys(unique))
+            assert all(s.endswith(",no-resolve") for s in unique if s.startswith(("IP-CIDR,", "IP-CIDR6,")))
         target = out / f"{group}.list"
         target.write_text(HEADER + "\n".join(unique) + "\n", encoding="utf-8")
         assert parse(target.read_text(encoding="utf-8"), group) == unique
         stats = {"sources": names, "input": len(raw), "unique": len(unique), "duplicates": len(raw)-len(unique)}
+        if group == "Direct-Lan":
+            stats["no_resolve_added"] = changed
         # Optional MRS variants: only the contiguous domain prefix, never
         # reorder special rules or remove IP resolution parameters.
         if group in ("Direct-Lan", "Apple"):
