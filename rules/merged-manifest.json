@@ -1,0 +1,58 @@
+{
+  "source": "Repcz/Tool",
+  "commit": "18d1b2cd4402e1559c248540f1686fe254193fe0",
+  "groups": {
+    "Direct-Lan": {
+      "sources": [
+        "Direct",
+        "Lan"
+      ],
+      "input": 48,
+      "unique": 48,
+      "duplicates": 0,
+      "optional_mrs_domain_input": 37,
+      "optional_extra": 11
+    },
+    "Apple": {
+      "sources": [
+        "AppleCN",
+        "AppleServers"
+      ],
+      "input": 192,
+      "unique": 192,
+      "duplicates": 0,
+      "optional_mrs_domain_input": 183,
+      "optional_extra": 9
+    },
+    "Proxy-First": {
+      "sources": [
+        "Github",
+        "Microsoft",
+        "YouTube",
+        "Twitter",
+        "Telegram",
+        "Steam",
+        "PrimeVideo",
+        "TikTok"
+      ],
+      "input": 903,
+      "unique": 903,
+      "duplicates": 0
+    },
+    "Proxy-Second": {
+      "sources": [
+        "Google",
+        "OneDrive",
+        "Epic",
+        "Emby",
+        "Bahamut",
+        "Netflix",
+        "Disney",
+        "HBO"
+      ],
+      "input": 980,
+      "unique": 979,
+      "duplicates": 1
+    }
+  }
+}
