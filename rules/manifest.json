@@ -1,12 +1,12 @@
 {
   "source": "Repcz/Tool",
   "branch": "X",
-  "commit": "269623f5f81a2ff00fc58d9daa1af0cc5e623d8e",
+  "commit": "b361f21840fb08001bdce74cfd195c32478e455c",
   "rules": {
     "Proxy": {
-      "total": 17466,
-      "domain_input": 16939,
-      "extra": 527
+      "total": 19546,
+      "domain_input": 19013,
+      "extra": 533
     },
     "Reject": {
       "total": 7637,
