@@ -1,6 +1,6 @@
 {
   "source": "Repcz/Tool",
-  "commit": "03d02a81c77d5e8cbacc12ab5c62018d492cb5d3",
+  "commit": "735e21b3964951b3cc34441d24ce4af91c6ef716",
   "groups": {
     "Direct-Lan": {
       "sources": [
@@ -19,11 +19,11 @@
         "AppleCN",
         "AppleServers"
       ],
-      "input": 192,
-      "unique": 192,
+      "input": 196,
+      "unique": 196,
       "duplicates": 0,
       "optional_mrs_domain_input": 183,
-      "optional_extra": 9
+      "optional_extra": 13
     },
     "Proxy-First": {
       "sources": [
